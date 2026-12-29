@@ -10,6 +10,8 @@ import type { PlayerRecord, RoomRecord } from './rooms.types';
 
 const DAY_VOICE_PHASES = new Set([
   'DAY_ANNOUNCE',
+  'MAYOR_VOTE',
+  'MAYOR_VOTE_RESULT',
   'HUNTER_SHOT',
   'DAY_DISCUSS',
   'DAY_VOTE',
@@ -226,9 +228,11 @@ function buildPrivateState(
 function mapPublicPlayer(room: RoomRecord, player: PlayerRecord): PublicPlayerView {
   const isGameOver = room.phase === 'GAME_OVER';
   const hasVotedDay =
-    room.phase === 'DAY_VOTE' &&
     room.active !== null &&
-    Object.prototype.hasOwnProperty.call(room.active.dayVotesByVoterId, player.id);
+    ((room.phase === 'DAY_VOTE' &&
+      Object.prototype.hasOwnProperty.call(room.active.dayVotesByVoterId, player.id)) ||
+      (room.phase === 'MAYOR_VOTE' &&
+        Object.prototype.hasOwnProperty.call(room.active.mayorVotesByVoterId, player.id)));
 
   const isLoverRevealed =
     isGameOver &&
@@ -247,6 +251,7 @@ function mapPublicPlayer(room: RoomRecord, player: PlayerRecord): PublicPlayerVi
     isReady: player.isReady,
     hasVoted: hasVotedDay,
     isFoolRevealed: player.isFoolRevealed,
+    isMayor: Boolean(player.isAlive && room.active?.electedMayorPlayerId === player.id),
     revealedRole: isGameOver || player.isFoolRevealed ? player.role : null,
     isLoverRevealed,
     isVoiceMutedByHost: player.isVoiceMutedByHost,
@@ -282,7 +287,9 @@ export function toPlayerRoomView(
     serverNow: Date.now(),
     lastAudioCue: room.lastAudioCue ? { ...room.lastAudioCue } : null,
     lastNightSummary: room.lastNightSummary ? { ...room.lastNightSummary } : null,
+    lastMayorVoteSummary: room.lastMayorVoteSummary ? { ...room.lastMayorVoteSummary } : null,
     lastDayVoteSummary: room.lastDayVoteSummary ? { ...room.lastDayVoteSummary } : null,
+    electedMayorPlayerId: room.active?.electedMayorPlayerId ?? null,
     myPrivate: buildPrivateState(room, viewer),
     myVoice: computeMaSoiVoicePermissions(room, viewer),
   };
@@ -308,6 +315,17 @@ export function toPlayerRoomView(
       return { ...base, phase: 'NIGHT_PIPER', wakeRoleLabel: 'Người thổi sáo' };
     case 'DAY_ANNOUNCE':
       return { ...base, phase: 'DAY_ANNOUNCE' };
+    case 'MAYOR_VOTE': {
+      const myMayorVoteTargetId =
+        viewer &&
+        room.active &&
+        Object.prototype.hasOwnProperty.call(room.active.mayorVotesByVoterId, viewer.id)
+          ? (room.active.mayorVotesByVoterId[viewer.id] ?? null)
+          : null;
+      return { ...base, phase: 'MAYOR_VOTE', myMayorVoteTargetId };
+    }
+    case 'MAYOR_VOTE_RESULT':
+      return { ...base, phase: 'MAYOR_VOTE_RESULT' };
     case 'HUNTER_SHOT': {
       const hunter = room.players.find((p) => p.id === room.active?.pendingHunterId);
       return {

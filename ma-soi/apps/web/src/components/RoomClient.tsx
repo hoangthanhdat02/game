@@ -25,6 +25,7 @@ export function RoomClient({ roomCode }: { roomCode: string }): React.JSX.Elemen
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [hideCenterPanel, setHideCenterPanel] = useState(false);
   const [selectedDayVote, setSelectedDayVote] = useState<string | null>(null);
+  const [selectedMayorVote, setSelectedMayorVote] = useState<string | null>(null);
 
   const roomOrNull = session.state.status === 'ready' ? session.state.room : null;
   const myLiveSeat = roomOrNull
@@ -52,6 +53,14 @@ export function RoomClient({ roomCode }: { roomCode: string }): React.JSX.Elemen
   );
   const voteResultSeconds = useCountdown(
     roomOrNull?.phase === 'DAY_VOTE_RESULT' ? roomOrNull.phaseEndsAt : null,
+    roomOrNull?.serverNow ?? Date.now(),
+  );
+  const mayorVoteSeconds = useCountdown(
+    roomOrNull?.phase === 'MAYOR_VOTE' ? roomOrNull.phaseEndsAt : null,
+    roomOrNull?.serverNow ?? Date.now(),
+  );
+  const mayorResultSeconds = useCountdown(
+    roomOrNull?.phase === 'MAYOR_VOTE_RESULT' ? roomOrNull.phaseEndsAt : null,
     roomOrNull?.serverNow ?? Date.now(),
   );
 
@@ -440,7 +449,9 @@ export function RoomClient({ roomCode }: { roomCode: string }): React.JSX.Elemen
           {isHost ? (
             <div className="flex flex-col gap-2 pt-1 sm:flex-row">
               <button type="button" onClick={() => void session.beginDiscuss()} className="btn-moon flex-1">
-                Bắt đầu thảo luận
+                {room.dayNumber === 1 && !room.lastMayorVoteSummary
+                  ? 'Bầu Trưởng làng (Ngày 1)'
+                  : 'Bắt đầu thảo luận'}
               </button>
               <button type="button" onClick={() => void session.openVote()} className="btn-ghost">
                 Mở bỏ phiếu treo cổ
@@ -448,6 +459,175 @@ export function RoomClient({ roomCode }: { roomCode: string }): React.JSX.Elemen
             </div>
           ) : (
             <p className="text-xs text-wolf-muted">Chờ chủ phòng chuyển sang thảo luận hoặc bỏ phiếu...</p>
+          )}
+        </section>
+      )}
+
+      {/* MAYOR ELECTION (Morning 1) */}
+      {room.phase === 'MAYOR_VOTE' && (
+        <section className="card-night space-y-4 border-wolf-moon/70 p-5">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-extrabold text-wolf-moon">
+                Bầu Trưởng làng • Sáng Ngày {room.dayNumber}
+              </h2>
+              <p className="text-xs text-wolf-muted">
+                Người trúng cử có lá phiếu treo cổ tính gấp đôi (×2)
+              </p>
+              <span className="font-mono text-xs font-bold tabular-nums text-wolf-moon">
+                Đã vote: {room.players.filter((p) => p.isAlive && p.hasVoted).length}/
+                {room.players.filter((p) => p.isAlive).length}
+              </span>
+            </div>
+            <div
+              className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-2 font-mono text-xl font-extrabold tabular-nums ${
+                mayorVoteSeconds <= 10
+                  ? 'border-wolf-blood bg-wolf-blood/20 text-wolf-blood'
+                  : 'border-wolf-moon bg-wolf-moon/15 text-wolf-moon'
+              }`}
+            >
+              {mayorVoteSeconds}s
+            </div>
+          </div>
+
+          {me?.isAlive ? (
+            me.hasVoted ? (
+              <div className="space-y-2 rounded-2xl border-2 border-wolf-sage/60 bg-wolf-sage/15 px-4 py-6 text-center">
+                <p className="text-2xl font-extrabold text-wolf-sage">
+                  ✓ Đã xác nhận!
+                </p>
+                <p className="text-sm font-semibold text-wolf-ink">
+                  {room.myMayorVoteTargetId
+                    ? `Bạn đã bầu Trưởng làng cho: ${
+                        room.players.find((p) => p.id === room.myMayorVoteTargetId)?.name ?? ''
+                      }`
+                    : 'Bạn đã chọn: Phiếu trắng (Bỏ qua)'}
+                </p>
+                <p className="text-xs text-wolf-muted">
+                  Đang chờ các máy khác hoàn tất ({mayorVoteSeconds}s)...
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-2">
+                  {room.players
+                    .filter((p) => p.isAlive)
+                    .map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setSelectedMayorVote(p.id)}
+                        className={`rounded-xl border px-3 py-2.5 text-sm font-bold ${
+                          selectedMayorVote === p.id
+                            ? 'border-wolf-moon bg-wolf-moon text-[#151824]'
+                            : 'border-wolf-border bg-wolf-bg text-wolf-ink'
+                        }`}
+                      >
+                        {p.name}
+                        {p.id === me.id ? ' (Tự ứng cử)' : ''}
+                      </button>
+                    ))}
+                </div>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <button
+                    type="button"
+                    disabled={!selectedMayorVote || session.pendingAction === 'mayorVote'}
+                    onClick={() => {
+                      if (selectedMayorVote) {
+                        void session.castMayorVote({ targetPlayerId: selectedMayorVote });
+                        setSelectedMayorVote(null);
+                      }
+                    }}
+                    className="btn-moon flex-1"
+                  >
+                    Chốt bầu Trưởng làng
+                  </button>
+                  <button
+                    type="button"
+                    disabled={session.pendingAction === 'mayorVote'}
+                    onClick={() => {
+                      void session.castMayorVote({ targetPlayerId: null });
+                      setSelectedMayorVote(null);
+                    }}
+                    className="btn-ghost"
+                  >
+                    Phiếu trắng (Skip)
+                  </button>
+                </div>
+              </div>
+            )
+          ) : (
+            <p className="text-center text-sm text-wolf-muted">
+              Bạn không còn sống — đang theo dõi kết quả bầu Trưởng làng...
+            </p>
+          )}
+
+          {isHost && (
+            <button
+              type="button"
+              onClick={() => void session.finalizeMayorVote()}
+              className="w-full text-center text-xs font-bold text-wolf-muted underline"
+            >
+              Chủ phòng chốt kết quả bầu Trưởng làng luôn
+            </button>
+          )}
+        </section>
+      )}
+
+      {/* MAYOR ELECTION RESULT */}
+      {room.phase === 'MAYOR_VOTE_RESULT' && room.lastMayorVoteSummary && (
+        <section className="card-night space-y-4 border-wolf-moon/70 p-5">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <span className="inline-block rounded-full bg-wolf-moon/20 px-3 py-0.5 text-xs font-bold text-wolf-moon">
+                Kết quả bầu Trưởng làng • Ngày {room.lastMayorVoteSummary.dayNumber}
+              </span>
+              <h2 className="mt-1.5 text-xl font-extrabold text-wolf-ink">
+                {room.lastMayorVoteSummary.mayorPlayerName
+                  ? `👑 ${room.lastMayorVoteSummary.headline}`
+                  : room.lastMayorVoteSummary.headline}
+              </h2>
+            </div>
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-wolf-moon bg-wolf-moon/15 font-mono text-sm font-bold text-wolf-moon tabular-nums">
+              {mayorResultSeconds}s
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-wolf-muted">
+              Chi tiết phiếu bầu công khai
+            </h3>
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              {room.lastMayorVoteSummary.votes.map((entry) => (
+                <div
+                  key={entry.voterId}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-wolf-border bg-wolf-bg/70 px-3 py-2 text-xs"
+                >
+                  <span className="truncate font-bold text-wolf-ink">{entry.voterName}</span>
+                  <span
+                    className={`shrink-0 font-semibold ${
+                      entry.targetPlayerName ? 'text-wolf-moon' : 'text-wolf-muted'
+                    }`}
+                  >
+                    {entry.targetPlayerName
+                      ? `→ ${entry.targetPlayerName}`
+                      : entry.didVote
+                        ? 'Phiếu trắng'
+                        : 'Chưa bỏ phiếu'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {isHost ? (
+            <button type="button" onClick={() => void session.beginDiscuss()} className="btn-moon w-full">
+              Vào thảo luận ngay
+            </button>
+          ) : (
+            <p className="text-center text-xs text-wolf-muted">
+              Tự động chuyển sang thảo luận sau {mayorResultSeconds}s...
+            </p>
           )}
         </section>
       )}
@@ -470,6 +650,15 @@ export function RoomClient({ roomCode }: { roomCode: string }): React.JSX.Elemen
               {room.lastNightSummary.headline}
             </p>
           )}
+          {(() => {
+            const currentMayor = room.players.find((p) => p.isMayor);
+            if (!currentMayor) return null;
+            return (
+              <p className="rounded-xl border border-wolf-moon/50 bg-wolf-moon/15 px-3.5 py-2 text-xs font-bold text-wolf-moon">
+                👑 Trưởng làng hiện tại: {currentMayor.name} (phiếu treo cổ tính ×2)
+              </p>
+            );
+          })()}
           <p className="text-sm text-wolf-muted">
             Cả làng nói chuyện trực tiếp tại bàn để tìm ra Ma Sói. Khi sẵn sàng, chủ phòng mở bỏ phiếu treo cổ.
           </p>

@@ -272,6 +272,40 @@ export class RoomsController {
     return { room };
   }
 
+  @Post(':code/day/open-mayor-vote')
+  @HttpCode(HttpStatus.OK)
+  openMayorVote(
+    @Param('code', codePipe) code: string,
+    @RequiredPlayerToken() token: string,
+  ): { room: PlayerRoomView } {
+    const room = this.roomsService.openMayorVote(code, token);
+    this.roomsGateway.broadcastRoomState(code);
+    return { room };
+  }
+
+  @Post(':code/day/mayor-vote')
+  @HttpCode(HttpStatus.OK)
+  castMayorVote(
+    @Param('code', codePipe) code: string,
+    @RequiredPlayerToken() token: string,
+    @Body(new ZodValidationPipe(DayVoteSchema)) body: DayVoteInput,
+  ): { room: PlayerRoomView } {
+    const room = this.roomsService.castMayorVote(code, token, body);
+    this.roomsGateway.broadcastRoomState(code);
+    return { room };
+  }
+
+  @Post(':code/day/finalize-mayor-vote')
+  @HttpCode(HttpStatus.OK)
+  finalizeMayorVote(
+    @Param('code', codePipe) code: string,
+    @RequiredPlayerToken() token: string,
+  ): { room: PlayerRoomView } {
+    const room = this.roomsService.forceFinalizeMayorVote(code, token);
+    this.roomsGateway.broadcastRoomState(code);
+    return { room };
+  }
+
   @Post(':code/day/open-vote')
   @HttpCode(HttpStatus.OK)
   openVote(

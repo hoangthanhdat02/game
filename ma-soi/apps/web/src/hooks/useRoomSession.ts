@@ -232,6 +232,11 @@ export function useRoomSession(roomCode: string) {
     hunterShot: (input: SingleTargetActionInput) =>
       mutate('hunter', (t) => maSoiApi.hunterShot(code, t, input)),
     beginDiscuss: () => mutate('discuss', (t) => maSoiApi.beginDiscuss(code, t)),
+    openMayorVote: () => mutate('openMayorVote', (t) => maSoiApi.openMayorVote(code, t)),
+    castMayorVote: (input: DayVoteInput) =>
+      mutate('mayorVote', (t) => maSoiApi.castMayorVote(code, t, input)),
+    finalizeMayorVote: () =>
+      mutate('finalizeMayorVote', (t) => maSoiApi.finalizeMayorVote(code, t)),
     openVote: () => mutate('openVote', (t) => maSoiApi.openVote(code, t)),
     castVote: (input: DayVoteInput) => mutate('vote', (t) => maSoiApi.castVote(code, t, input)),
     finalizeVote: () => mutate('finalizeVote', (t) => maSoiApi.finalizeVote(code, t)),

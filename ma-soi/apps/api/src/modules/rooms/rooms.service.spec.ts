@@ -264,4 +264,56 @@ describe('Ma Sói Automated Game Engine Rules', () => {
     expect(mutedVillager.myVoice.canSpeak).toBe(false);
     expect(mutedVillager.myVoice.reason).toBe('HOST_MUTED');
   });
+
+  it('runs Morning 1 Mayor election and grants elected Mayor 2x day lynch vote weight', () => {
+    const host = service.createRoom({
+      hostName: 'H',
+      maxPlayers: 5,
+      nightTimerSeconds: 20,
+      soundEnabled: true,
+      voiceEnabled: false,
+    });
+    for (const name of ['A', 'B', 'C', 'D']) {
+      service.joinRoom(host.roomCode, { playerName: name });
+    }
+    service.updateSettings(host.roomCode, host.playerToken, {
+      roles: { ...createEmptyRoleSetup(), WEREWOLF: 1 },
+    });
+    service.startGame(host.roomCode, host.playerToken, {});
+    service.forceStartNight(host.roomCode, host.playerToken);
+
+    const raw = service.getRawRoom(host.roomCode)!;
+    // Skip night 1 -> Day 1 Announce
+    service.skipCurrentNightStep(host.roomCode, host.playerToken);
+    expect(raw.phase).toBe('DAY_ANNOUNCE');
+    expect(raw.dayNumber).toBe(1);
+
+    // Clicking beginDayDiscussion on Day 1 starts MAYOR_VOTE first!
+    service.beginDayDiscussion(host.roomCode, host.playerToken);
+    expect(raw.phase).toBe('MAYOR_VOTE');
+
+    const candidate = raw.players[0]!;
+    for (const p of raw.players) {
+      service.castMayorVote(host.roomCode, p.token, { targetPlayerId: candidate.id });
+    }
+
+    expect(raw.phase).toBe('MAYOR_VOTE_RESULT');
+    expect(raw.active?.electedMayorPlayerId).toBe(candidate.id);
+    expect(raw.lastMayorVoteSummary?.mayorPlayerName).toBe(candidate.name);
+
+    // Proceed to discussion -> player has isMayor=true
+    const discussView = service.beginDayDiscussion(host.roomCode, host.playerToken);
+    expect(discussView.phase).toBe('DAY_DISCUSS');
+    expect(discussView.players.find((p) => p.id === candidate.id)?.isMayor).toBe(true);
+
+    // Day vote: Mayor's single vote (weight 2) beats 1 normal vote (weight 1)
+    service.openDayVote(host.roomCode, host.playerToken);
+    const tA = raw.players[1]!;
+    const tB = raw.players[2]!;
+    service.castDayVote(host.roomCode, candidate.token, { targetPlayerId: tA.id }); // weight 2
+    service.castDayVote(host.roomCode, tA.token, { targetPlayerId: tB.id }); // weight 1
+    service.forceFinalizeDayVote(host.roomCode, host.playerToken);
+
+    expect(raw.lastDayVoteSummary?.executedPlayerId).toBe(tA.id);
+  });
 });

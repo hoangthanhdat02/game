@@ -3,6 +3,7 @@ import type {
   DayVoteSummaryView,
   GameOverSummary,
   GamePhase,
+  MayorVoteSummaryView,
   NightSummaryView,
   RoomSettings,
   SeerCheckRecord,
@@ -47,6 +48,9 @@ export interface ActiveGameState {
   charmedPlayerIds: string[];
   nightBuffer: NightActionBuffer;
   dayVotesByVoterId: Record<string, string | null>;
+  mayorVotesByVoterId: Record<string, string | null>;
+  electedMayorPlayerId: string | null;
+  hasHeldMayorElection: boolean;
   pendingHunterId: string | null;
   hunterNextContext: 'DAY_ANNOUNCE' | 'DAY_VOTE_RESULT';
   gameOverSummary: GameOverSummary | null;
@@ -65,6 +69,7 @@ export interface RoomRecord {
   cueSeq: number;
   lastAudioCue: AudioCueEvent | null;
   lastNightSummary: NightSummaryView | null;
+  lastMayorVoteSummary: MayorVoteSummaryView | null;
   lastDayVoteSummary: DayVoteSummaryView | null;
   active: ActiveGameState | null;
 }

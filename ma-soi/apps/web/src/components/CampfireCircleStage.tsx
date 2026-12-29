@@ -41,6 +41,8 @@ export function CampfireCircleStage({
 }: CampfireCircleStageProps): React.JSX.Element {
   const isDay =
     room.phase === 'DAY_ANNOUNCE' ||
+    room.phase === 'MAYOR_VOTE' ||
+    room.phase === 'MAYOR_VOTE_RESULT' ||
     room.phase === 'DAY_DISCUSS' ||
     room.phase === 'DAY_VOTE' ||
     room.phase === 'DAY_VOTE_RESULT';

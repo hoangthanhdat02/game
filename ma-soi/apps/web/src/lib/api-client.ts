@@ -158,6 +158,22 @@ export const maSoiApi = {
       method: 'POST',
       token,
     }),
+  openMayorVote: (code: string, token: string) =>
+    requestJson<{ room: PlayerRoomView }>(`/v1/rooms/${encodeURIComponent(code)}/day/open-mayor-vote`, {
+      method: 'POST',
+      token,
+    }),
+  castMayorVote: (code: string, token: string, input: DayVoteInput) =>
+    requestJson<{ room: PlayerRoomView }>(`/v1/rooms/${encodeURIComponent(code)}/day/mayor-vote`, {
+      method: 'POST',
+      token,
+      body: input,
+    }),
+  finalizeMayorVote: (code: string, token: string) =>
+    requestJson<{ room: PlayerRoomView }>(`/v1/rooms/${encodeURIComponent(code)}/day/finalize-mayor-vote`, {
+      method: 'POST',
+      token,
+    }),
   openVote: (code: string, token: string) =>
     requestJson<{ room: PlayerRoomView }>(`/v1/rooms/${encodeURIComponent(code)}/day/open-vote`, {
       method: 'POST',

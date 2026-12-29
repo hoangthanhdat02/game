@@ -49,6 +49,8 @@ export type GamePhase =
   | 'NIGHT_WHITE_WOLF'
   | 'NIGHT_PIPER'
   | 'DAY_ANNOUNCE'
+  | 'MAYOR_VOTE'
+  | 'MAYOR_VOTE_RESULT'
   | 'HUNTER_SHOT'
   | 'DAY_DISCUSS'
   | 'DAY_VOTE'
@@ -65,6 +67,7 @@ export interface PublicPlayerView {
   isReady: boolean;
   hasVoted: boolean;
   isFoolRevealed: boolean;
+  isMayor: boolean;
   revealedRole: WerewolfRole | null;
   isLoverRevealed: boolean;
   isVoiceMutedByHost: boolean;
@@ -130,6 +133,16 @@ export interface PublicDayVoteEntry {
   didVote: boolean;
 }
 
+export interface MayorVoteSummaryView {
+  dayNumber: number;
+  isTie: boolean;
+  skipped: boolean;
+  mayorPlayerId: string | null;
+  mayorPlayerName: string | null;
+  headline: string;
+  votes: PublicDayVoteEntry[];
+}
+
 export interface DayVoteSummaryView {
   dayNumber: number;
   isTie: boolean;
@@ -159,7 +172,9 @@ export interface BaseRoomView {
   serverNow: number;
   lastAudioCue: AudioCueEvent | null;
   lastNightSummary: NightSummaryView | null;
+  lastMayorVoteSummary: MayorVoteSummaryView | null;
   lastDayVoteSummary: DayVoteSummaryView | null;
+  electedMayorPlayerId: string | null;
   myPrivate: MyPrivateState | null;
   myVoice: VoicePermissionView;
 }
@@ -175,6 +190,11 @@ export type PlayerRoomView =
   | (BaseRoomView & { phase: 'NIGHT_WHITE_WOLF'; wakeRoleLabel: string })
   | (BaseRoomView & { phase: 'NIGHT_PIPER'; wakeRoleLabel: string })
   | (BaseRoomView & { phase: 'DAY_ANNOUNCE' })
+  | (BaseRoomView & {
+      phase: 'MAYOR_VOTE';
+      myMayorVoteTargetId: string | null;
+    })
+  | (BaseRoomView & { phase: 'MAYOR_VOTE_RESULT' })
   | (BaseRoomView & {
       phase: 'HUNTER_SHOT';
       hunterPlayerId: string;

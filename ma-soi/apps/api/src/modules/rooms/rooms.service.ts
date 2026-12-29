@@ -133,6 +133,7 @@ export class RoomsService implements OnModuleDestroy {
       cueSeq: 0,
       lastAudioCue: null,
       lastNightSummary: null,
+      lastMayorVoteSummary: null,
       lastDayVoteSummary: null,
       active: null,
     };
@@ -417,6 +418,8 @@ export class RoomsService implements OnModuleDestroy {
     room.dayNumber = 1;
     room.phaseEndsAt = null;
     room.lastNightSummary = null;
+    room.lastNightSummary = null;
+    room.lastMayorVoteSummary = null;
     room.lastDayVoteSummary = null;
     room.active = {
       loversPair: null,
@@ -428,6 +431,9 @@ export class RoomsService implements OnModuleDestroy {
       charmedPlayerIds: [],
       nightBuffer: createEmptyNightBuffer(),
       dayVotesByVoterId: {},
+      mayorVotesByVoterId: {},
+      electedMayorPlayerId: null,
+      hasHeldMayorElection: false,
       pendingHunterId: null,
       hunterNextContext: 'DAY_ANNOUNCE',
       gameOverSummary: null,
@@ -829,17 +835,220 @@ export class RoomsService implements OnModuleDestroy {
   beginDayDiscussion(roomCode: string, playerToken: string): PlayerRoomView {
     const room = this.requireRoom(roomCode);
     const host = this.requireHost(room, playerToken);
-    if (room.phase !== 'DAY_ANNOUNCE') {
+    if (room.phase !== 'DAY_ANNOUNCE' && room.phase !== 'MAYOR_VOTE_RESULT') {
       throw new DomainException({
         statusCode: HttpStatus.CONFLICT,
         code: 'INVALID_PHASE',
-        message: 'Chưa ở bước công bố trời sáng.',
+        message: 'Chưa ở bước công bố trời sáng hoặc kết quả bầu Trưởng làng.',
       });
     }
+    this.clearPhaseTimer(room.roomCode);
+
+    // Morning 1: automatically open Mayor (Trưởng làng) election first!
+    if (
+      room.phase === 'DAY_ANNOUNCE' &&
+      room.dayNumber === 1 &&
+      room.active &&
+      !room.active.hasHeldMayorElection
+    ) {
+      return this.startMayorVoteInternal(room, host.id);
+    }
+
     room.phase = 'DAY_DISCUSS';
     room.phaseEndsAt = null;
     this.roomsRepo.save(room);
     return toPlayerRoomView(room, host.id);
+  }
+
+  openMayorVote(roomCode: string, playerToken: string): PlayerRoomView {
+    const room = this.requireRoom(roomCode);
+    const host = this.requireHost(room, playerToken);
+    if (room.phase !== 'DAY_ANNOUNCE' && room.phase !== 'DAY_DISCUSS') {
+      throw new DomainException({
+        statusCode: HttpStatus.CONFLICT,
+        code: 'INVALID_PHASE',
+        message: 'Chỉ mở bầu Trưởng làng vào buổi sáng.',
+      });
+    }
+    if (!room.active) {
+      throw new DomainException({
+        statusCode: HttpStatus.CONFLICT,
+        code: 'NO_ACTIVE_GAME',
+        message: 'Chưa có ván chơi đang chạy.',
+      });
+    }
+    if (room.active.hasHeldMayorElection) {
+      throw new DomainException({
+        statusCode: HttpStatus.CONFLICT,
+        code: 'MAYOR_ALREADY_HELD',
+        message: 'Làng đã bầu Trưởng làng ở sáng Ngày 1 rồi.',
+      });
+    }
+    return this.startMayorVoteInternal(room, host.id);
+  }
+
+  private startMayorVoteInternal(room: RoomRecord, viewerId: string): PlayerRoomView {
+    const durationMs = 30_000;
+    room.phase = 'MAYOR_VOTE';
+    room.phaseEndsAt = Date.now() + durationMs;
+    room.active!.mayorVotesByVoterId = {};
+    room.active!.hasHeldMayorElection = true;
+
+    this.schedulePhaseTimer(room.roomCode, durationMs, () => {
+      const liveRoom = this.roomsRepo.findByCode(room.roomCode);
+      if (!liveRoom || liveRoom.phase !== 'MAYOR_VOTE') return;
+      this.resolveMayorVote(liveRoom);
+      this.roomsRepo.save(liveRoom);
+      this.stateBroadcaster?.(liveRoom.roomCode);
+    });
+
+    this.roomsRepo.save(room);
+    return toPlayerRoomView(room, viewerId);
+  }
+
+  castMayorVote(
+    roomCode: string,
+    playerToken: string,
+    input: DayVoteInput,
+  ): PlayerRoomView {
+    const room = this.requireRoom(roomCode);
+    const voter = this.requirePlayer(room, playerToken);
+    if (room.phase !== 'MAYOR_VOTE' || !room.active) {
+      throw new DomainException({
+        statusCode: HttpStatus.CONFLICT,
+        code: 'INVALID_PHASE',
+        message: 'Hiện chưa ở bước bầu Trưởng làng.',
+      });
+    }
+    if (!voter.isAlive) {
+      throw new DomainException({
+        statusCode: HttpStatus.FORBIDDEN,
+        code: 'PLAYER_DEAD',
+        message: 'Người đã chết không được bỏ phiếu bầu Trưởng làng.',
+      });
+    }
+    if (input.targetPlayerId !== null) {
+      const target = room.players.find((p) => p.id === input.targetPlayerId && p.isAlive);
+      if (!target) {
+        throw new DomainException({
+          statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
+          code: 'INVALID_TARGET',
+          message: 'Chỉ được bầu cho người chơi còn sống.',
+        });
+      }
+    }
+
+    room.active.mayorVotesByVoterId[voter.id] = input.targetPlayerId;
+    const eligibleVoters = room.players.filter((p) => p.isAlive);
+    if (
+      eligibleVoters.every((p) =>
+        Object.prototype.hasOwnProperty.call(room.active!.mayorVotesByVoterId, p.id),
+      )
+    ) {
+      this.clearPhaseTimer(room.roomCode);
+      this.resolveMayorVote(room);
+    }
+
+    this.roomsRepo.save(room);
+    return toPlayerRoomView(room, voter.id);
+  }
+
+  forceFinalizeMayorVote(roomCode: string, playerToken: string): PlayerRoomView {
+    const room = this.requireRoom(roomCode);
+    const host = this.requireHost(room, playerToken);
+    if (room.phase !== 'MAYOR_VOTE' || !room.active) {
+      throw new DomainException({
+        statusCode: HttpStatus.CONFLICT,
+        code: 'INVALID_PHASE',
+        message: 'Hiện chưa ở bước bầu Trưởng làng.',
+      });
+    }
+    this.clearPhaseTimer(room.roomCode);
+    this.resolveMayorVote(room);
+    this.roomsRepo.save(room);
+    return toPlayerRoomView(room, host.id);
+  }
+
+  private resolveMayorVote(room: RoomRecord): void {
+    if (!room.active) return;
+
+    let skipWeight = 0;
+    const tally: Record<string, number> = {};
+
+    for (const [, target] of Object.entries(room.active.mayorVotesByVoterId)) {
+      if (target === null) {
+        skipWeight += 1;
+      } else {
+        tally[target] = (tally[target] ?? 0) + 1;
+      }
+    }
+
+    let max = 0;
+    let tops: string[] = [];
+    for (const [id, count] of Object.entries(tally)) {
+      if (count > max) {
+        max = count;
+        tops = [id];
+      } else if (count === max) {
+        tops.push(id);
+      }
+    }
+
+    const publicVotes = room.players
+      .filter((p) => p.isAlive)
+      .map((voter) => {
+        const voted = Object.prototype.hasOwnProperty.call(
+          room.active!.mayorVotesByVoterId,
+          voter.id,
+        );
+        const targetId = voted ? (room.active!.mayorVotesByVoterId[voter.id] ?? null) : null;
+        const targetName = targetId
+          ? (room.players.find((p) => p.id === targetId)?.name ?? null)
+          : null;
+        return {
+          voterId: voter.id,
+          voterName: voter.name,
+          targetPlayerId: targetId,
+          targetPlayerName: targetName,
+          didVote: voted,
+        };
+      });
+
+    const isTie = tops.length > 1;
+    const skipped = max === 0 || skipWeight >= max || isTie;
+    const winnerId = skipped ? null : (tops[0] ?? null);
+    const winner = winnerId ? (room.players.find((p) => p.id === winnerId) ?? null) : null;
+
+    if (winner) {
+      room.active.electedMayorPlayerId = winner.id;
+    }
+
+    room.lastMayorVoteSummary = {
+      dayNumber: room.dayNumber,
+      isTie,
+      skipped: !winner,
+      mayorPlayerId: winner?.id ?? null,
+      mayorPlayerName: winner?.name ?? null,
+      headline: winner
+        ? `${winner.name} đã trúng cử Trưởng làng! (Phiếu treo cổ ×2)`
+        : isTie
+          ? 'Bầu Trưởng làng bị hòa — Ngày 1 không có Trưởng làng.'
+          : 'Không có ai trúng cử Trưởng làng.',
+      votes: publicVotes,
+    };
+
+    const resultDurationMs = 8_000;
+    room.phase = 'MAYOR_VOTE_RESULT';
+    room.phaseEndsAt = Date.now() + resultDurationMs;
+
+    this.schedulePhaseTimer(room.roomCode, resultDurationMs, () => {
+      const liveRoom = this.roomsRepo.findByCode(room.roomCode);
+      if (!liveRoom || liveRoom.phase !== 'MAYOR_VOTE_RESULT') return;
+      liveRoom.phase = 'DAY_DISCUSS';
+      liveRoom.phaseEndsAt = null;
+      this.roomsRepo.save(liveRoom);
+      this.stateBroadcaster?.(liveRoom.roomCode);
+    });
   }
 
   openDayVote(roomCode: string, playerToken: string): PlayerRoomView {
@@ -1222,7 +1431,8 @@ export class RoomsService implements OnModuleDestroy {
 
     for (const [voterId, target] of Object.entries(room.active.dayVotesByVoterId)) {
       const voter = room.players.find((p) => p.id === voterId);
-      const weight = voter?.role === 'MAYOR' ? 2 : 1;
+      const weight =
+        voter && (voter.role === 'MAYOR' || room.active.electedMayorPlayerId === voter.id) ? 2 : 1;
       if (target === null) {
         skipWeight += weight;
       } else {

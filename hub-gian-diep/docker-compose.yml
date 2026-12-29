@@ -1,0 +1,37 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 4567
+      CORS_ORIGIN: "*"
+    ports:
+      - "4567:4567"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4567/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        INTERNAL_API_ORIGIN: http://api:4567
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      PORT: 3500
+      INTERNAL_API_ORIGIN: http://api:4567
+    ports:
+      - "3500:3500"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped

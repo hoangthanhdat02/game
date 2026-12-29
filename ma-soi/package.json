@@ -1,0 +1,19 @@
+{
+  "name": "ma-soi-tu-dong",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Trò chơi Ma Sói không cần quản trò — tự động gọi dậy, rung & phát âm thanh đồng bộ trên nhiều điện thoại",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @ma-soi/api --filter @ma-soi/web dev",
+    "dev:api": "pnpm --filter @ma-soi/api dev",
+    "dev:web": "pnpm --filter @ma-soi/web dev",
+    "build": "pnpm --filter @ma-soi/shared build && pnpm --filter @ma-soi/api build && pnpm --filter @ma-soi/web build",
+    "typecheck": "pnpm --filter @ma-soi/shared build && pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm --filter @ma-soi/shared build && pnpm --filter @ma-soi/api test",
+    "test:e2e": "pnpm --filter @ma-soi/shared build && pnpm --filter @ma-soi/api test:e2e"
+  }
+}

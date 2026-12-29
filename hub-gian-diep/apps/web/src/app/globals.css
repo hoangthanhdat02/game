@@ -1,0 +1,86 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-be-vietnam: "Be Vietnam Pro", "Segoe UI", -apple-system, BlinkMacSystemFont, "Roboto", system-ui, sans-serif;
+  --font-fraunces: "Be Vietnam Pro", "Segoe UI", -apple-system, BlinkMacSystemFont, "Roboto", system-ui, sans-serif;
+  --font-jetbrains-mono: "Cascadia Mono", "SFMono-Regular", "Consolas", "Liberation Mono", monospace;
+
+  --rgb-bg: 246 239 226;
+  --rgb-surface: 255 253 248;
+  --rgb-elevated: 237 226 206;
+  --rgb-border: 213 194 165;
+  --rgb-ink: 38 25 17;
+  --rgb-muted: 102 78 62;
+  --rgb-accent: 196 69 40;
+  --rgb-accent-hover: 165 53 27;
+  --rgb-wood: 158 103 57;
+  --rgb-wood-dark: 116 70 33;
+  --rgb-wood-rim: 78 45 19;
+  --rgb-sage: 43 106 76;
+  --rgb-amber: 176 104 16;
+  --rgb-danger: 180 35 24;
+
+  --color-bg: #f6efe2;
+  --color-ink: #261911;
+  --color-accent: #c44528;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--color-bg);
+  color: var(--color-ink);
+  min-height: 100%;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background-image: radial-gradient(rgba(116, 70, 33, 0.06) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border-2 border-cafe-ink bg-cafe-accent px-5 py-3 font-semibold text-white shadow-tactile transition-transform duration-150 hover:bg-cafe-accent-hover active:translate-y-[2px] active:shadow-none disabled:pointer-events-none disabled:opacity-55;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border-2 border-cafe-ink bg-cafe-surface px-4 py-2.5 font-semibold text-cafe-ink shadow-tactile-sm transition-transform duration-150 hover:bg-cafe-elevated active:translate-y-[2px] active:shadow-none disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .card-paper {
+    @apply rounded-2xl border-2 border-cafe-ink bg-cafe-surface shadow-card;
+  }
+
+  .input-cafe {
+    @apply w-full rounded-xl border-2 border-cafe-border bg-white px-3.5 py-2.5 text-base font-medium text-cafe-ink placeholder:text-cafe-muted/60 focus:border-cafe-ink focus:outline-none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import {
   ALLOWED_NIGHT_TIMERS,
   DEFAULT_MAX_PLAYERS,
@@ -14,7 +13,6 @@ import { maSoiApi } from '@/lib/api-client';
 import { readSavedName, writeRoomSession, writeSavedName } from '@/lib/session-storage';
 
 export function HomeEntry(): React.JSX.Element {
-  const router = useRouter();
   const [tab, setTab] = useState<'create' | 'join'>('create');
   const [name, setName] = useState('');
   const [maxPlayers, setMaxPlayers] = useState(DEFAULT_MAX_PLAYERS);
@@ -46,13 +44,19 @@ export function HomeEntry(): React.JSX.Element {
         soundEnabled: true,
         voiceEnabled,
       });
+      const roomCode = (res.roomCode ?? '').trim().toUpperCase();
+      if (!/^[A-Z0-9]{4,6}$/.test(roomCode)) {
+        setError('Máy chủ chưa trả về mã phòng hợp lệ. Bạn vui lòng bấm thử lại!');
+        setBusy(false);
+        return;
+      }
       writeRoomSession({
-        roomCode: res.roomCode,
+        roomCode,
         playerId: res.playerId,
         playerToken: res.playerToken,
       });
       writeSavedName(trimmed);
-      router.push(`/room/${res.roomCode}`);
+      window.location.assign(`/ma-soi/room/${roomCode}`);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Không thể tạo phòng.');
       setBusy(false);
@@ -68,22 +72,23 @@ export function HomeEntry(): React.JSX.Element {
     }
     const trimmed = name.trim();
     if (!trimmed) {
-      router.push(`/room/${code}`);
+      window.location.assign(`/ma-soi/room/${code}`);
       return;
     }
     setBusy(true);
     setError(null);
     try {
       const res = await maSoiApi.joinRoom(code, { playerName: trimmed });
+      const roomCode = (res.roomCode ?? code).trim().toUpperCase();
       writeRoomSession({
-        roomCode: res.roomCode,
+        roomCode,
         playerId: res.playerId,
         playerToken: res.playerToken,
       });
       writeSavedName(trimmed);
-      router.push(`/room/${res.roomCode}`);
+      window.location.assign(`/ma-soi/room/${roomCode}`);
     } catch {
-      router.push(`/room/${code}`);
+      window.location.assign(`/ma-soi/room/${code}`);
     }
   };
 

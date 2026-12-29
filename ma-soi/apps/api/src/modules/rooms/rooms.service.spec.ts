@@ -265,7 +265,7 @@ describe('Ma Sói Automated Game Engine Rules', () => {
     expect(mutedVillager.myVoice.reason).toBe('HOST_MUTED');
   });
 
-  it('runs Morning 1 Mayor election and grants elected Mayor 2x day lynch vote weight', () => {
+  it('runs Morning 1 Mayor election and grants elected Mayor 1.5x day lynch vote weight', () => {
     const host = service.createRoom({
       hostName: 'H',
       maxPlayers: 5,
@@ -309,11 +309,11 @@ describe('Ma Sói Automated Game Engine Rules', () => {
     expect(discussView.phase).toBe('DAY_DISCUSS');
     expect(discussView.players.find((p) => p.id === candidate.id)?.isMayor).toBe(true);
 
-    // Day vote: Mayor's single vote (weight 2) beats 1 normal vote (weight 1)
+    // Day vote: Mayor (1.5) breaks tie against 1 normal vote (1), while 2 normal votes (2) beat Mayor (1.5)
     service.openDayVote(host.roomCode, host.playerToken);
     const tA = raw.players[1]!;
     const tB = raw.players[2]!;
-    service.castDayVote(host.roomCode, candidate.token, { targetPlayerId: tA.id }); // weight 2
+    service.castDayVote(host.roomCode, candidate.token, { targetPlayerId: tA.id }); // weight 1.5
     service.castDayVote(host.roomCode, tA.token, { targetPlayerId: tB.id }); // weight 1
     service.forceFinalizeDayVote(host.roomCode, host.playerToken);
 

@@ -1020,7 +1020,7 @@ export class RoomsService implements OnModuleDestroy {
       mayorPlayerId: winner?.id ?? null,
       mayorPlayerName: winner?.name ?? null,
       headline: winner
-        ? `${winner.name} đã trúng cử Trưởng làng! (Phiếu treo cổ ×2)`
+        ? `${winner.name} đã trúng cử Trưởng làng! (Phiếu treo cổ ×1.5)`
         : isTie
           ? 'Bầu Trưởng làng bị hòa — Ngày 1 không có Trưởng làng.'
           : 'Không có ai trúng cử Trưởng làng.',
@@ -1422,7 +1422,7 @@ export class RoomsService implements OnModuleDestroy {
     for (const [voterId, target] of Object.entries(room.active.dayVotesByVoterId)) {
       const voter = room.players.find((p) => p.id === voterId);
       const weight =
-        voter && (voter.role === 'MAYOR' || room.active.electedMayorPlayerId === voter.id) ? 2 : 1;
+        voter && (voter.role === 'MAYOR' || room.active.electedMayorPlayerId === voter.id) ? 1.5 : 1;
       if (target === null) {
         skipWeight += weight;
       } else {

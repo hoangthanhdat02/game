@@ -269,13 +269,13 @@ export const ROLE_DEFINITIONS: Record<WerewolfRole, RoleDefinition> = {
     wakesAtNight: false,
     wakeOrder: null,
     voiceWakePrompt: '',
-    shortTagline: 'Lá phiếu treo cổ ban ngày được tính gấp đôi (×2).',
+    shortTagline: 'Lá phiếu treo cổ ban ngày được tính 1,5 phiếu (phá thế hòa).',
     howToPlay: [
-      'Mỗi khi bỏ phiếu treo cổ ban ngày, phiếu của bạn tự động có giá trị bằng 2 phiếu thường.',
+      'Mỗi khi bỏ phiếu treo cổ ban ngày, phiếu của bạn tự động có giá trị bằng 1,5 phiếu thường.',
       'Quan sát kỹ để dẫn dắt dân làng vote đúng Ma Sói.',
     ],
     importantNotes: [
-      'Quyền lực ×2 hoạt động âm thầm trên hệ thống đếm phiếu.',
+      'Quyền lực ×1,5 hoạt động âm thầm trên hệ thống đếm phiếu.',
     ],
     winCondition: 'Tiêu diệt hết toàn bộ Ma Sói trong làng.',
   },

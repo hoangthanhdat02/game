@@ -470,7 +470,7 @@ export function RoomClient({ roomCode }: { roomCode: string }): React.JSX.Elemen
                 Bầu Trưởng làng • Sáng Ngày {room.dayNumber}
               </h2>
               <p className="text-xs text-wolf-muted">
-                Người trúng cử có lá phiếu treo cổ tính gấp đôi (×2)
+                Người trúng cử có lá phiếu treo cổ tính ×1.5 (phá thế hòa)
               </p>
               <span className="font-mono text-xs font-bold tabular-nums text-wolf-moon">
                 Đã vote: {room.players.filter((p) => p.isAlive && p.hasVoted).length}/
@@ -653,7 +653,7 @@ export function RoomClient({ roomCode }: { roomCode: string }): React.JSX.Elemen
             if (!currentMayor) return null;
             return (
               <p className="rounded-xl border border-wolf-moon/50 bg-wolf-moon/15 px-3.5 py-2 text-xs font-bold text-wolf-moon">
-                👑 Trưởng làng hiện tại: {currentMayor.name} (phiếu treo cổ tính ×2)
+                👑 Trưởng làng hiện tại: {currentMayor.name} (phiếu treo cổ tính ×1.5)
               </p>
             );
           })()}

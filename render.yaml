@@ -5,7 +5,7 @@ services:
     plan: free
     region: singapore
     rootDir: hub-gian-diep
-    buildCommand: npm install -g pnpm@10 && pnpm install --frozen-lockfile && pnpm --filter @cafe-spy/shared build && pnpm --filter @cafe-spy/api build
+    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm --filter @cafe-spy/shared build && pnpm --filter @cafe-spy/api build
     startCommand: node apps/api/dist/main.js
     healthCheckPath: /health
     envVars:
@@ -24,7 +24,7 @@ services:
     plan: free
     region: singapore
     rootDir: ma-soi
-    buildCommand: npm install -g pnpm@10 && pnpm install --frozen-lockfile && pnpm --filter @ma-soi/shared build && pnpm --filter @ma-soi/api build
+    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm --filter @ma-soi/shared build && pnpm --filter @ma-soi/api build
     startCommand: node apps/api/dist/main.js
     healthCheckPath: /health
     envVars:
@@ -43,7 +43,7 @@ services:
     plan: free
     region: singapore
     rootDir: ma-soi
-    buildCommand: npm install -g pnpm@10 && pnpm install --frozen-lockfile && pnpm --filter @ma-soi/shared build && pnpm --filter @ma-soi/web build
+    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm --filter @ma-soi/shared build && pnpm --filter @ma-soi/web build
     startCommand: cd apps/web && ./node_modules/.bin/next start -H 0.0.0.0 -p $PORT
     healthCheckPath: /ma-soi
     envVars:

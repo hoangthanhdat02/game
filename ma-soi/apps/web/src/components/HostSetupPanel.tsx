@@ -40,7 +40,6 @@ const VILLAGE_ITEMS: RoleItem[] = [
   { key: 'HUNTER', min: 0, max: 2 },
   { key: 'CUPID', min: 0, max: 1 },
   { key: 'ELDER', min: 0, max: 1 },
-  { key: 'MAYOR', min: 0, max: 1 },
   { key: 'FOOL', min: 0, max: 1 },
 ];
 
@@ -131,7 +130,7 @@ export function HostSetupPanel({
       <div className="flex items-center justify-between border-b border-wolf-border pb-3">
         <div>
           <h2 className="text-lg font-extrabold text-wolf-ink">
-            Bộ bài 15 vai trò &amp; 3 phe
+            Bộ bài 14 vai trò &amp; 3 phe
           </h2>
           <p className="text-xs text-wolf-muted">
             Chức năng nào có số lượng &gt;0 sẽ tự động được chia &amp; gọi rung khi tới đêm

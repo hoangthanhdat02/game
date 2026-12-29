@@ -13,8 +13,6 @@ services:
         value: production
       - key: HOST
         value: 0.0.0.0
-      - key: PORT
-        value: 4567
       - key: CORS_ORIGIN
         value: "*"
 
@@ -32,8 +30,6 @@ services:
         value: production
       - key: HOST
         value: 0.0.0.0
-      - key: PORT
-        value: 4667
       - key: CORS_ORIGIN
         value: "*"
 

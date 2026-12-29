@@ -449,9 +449,7 @@ export function RoomClient({ roomCode }: { roomCode: string }): React.JSX.Elemen
           {isHost ? (
             <div className="flex flex-col gap-2 pt-1 sm:flex-row">
               <button type="button" onClick={() => void session.beginDiscuss()} className="btn-moon flex-1">
-                {room.dayNumber === 1 && !room.lastMayorVoteSummary
-                  ? 'Bầu Trưởng làng (Ngày 1)'
-                  : 'Bắt đầu thảo luận'}
+                Bắt đầu thảo luận
               </button>
               <button type="button" onClick={() => void session.openVote()} className="btn-ghost">
                 Mở bỏ phiếu treo cổ
@@ -670,13 +668,32 @@ export function RoomClient({ roomCode }: { roomCode: string }): React.JSX.Elemen
             Xem luật từng lá bài &amp; cách chơi
           </button>
           {isHost && (
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <button type="button" onClick={() => void session.openVote()} className="btn-moon flex-1">
-                Mở bỏ phiếu treo cổ
-              </button>
-              <button type="button" onClick={() => void session.nextNight()} className="btn-ghost">
-                Sang đêm tiếp theo (Không treo)
-              </button>
+            <div className="space-y-2">
+              {room.dayNumber === 1 && !room.lastMayorVoteSummary && (
+                <button
+                  type="button"
+                  onClick={() => void session.openMayorVote()}
+                  className="btn-moon w-full"
+                >
+                  👑 Bầu Trưởng làng (Ngày 1)
+                </button>
+              )}
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={() => void session.openVote()}
+                  className={
+                    room.dayNumber === 1 && !room.lastMayorVoteSummary
+                      ? 'btn-ghost flex-1'
+                      : 'btn-moon flex-1'
+                  }
+                >
+                  Mở bỏ phiếu treo cổ
+                </button>
+                <button type="button" onClick={() => void session.nextNight()} className="btn-ghost">
+                  Sang đêm tiếp theo (Không treo)
+                </button>
+              </div>
             </div>
           )}
         </section>

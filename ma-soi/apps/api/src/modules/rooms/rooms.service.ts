@@ -844,16 +844,6 @@ export class RoomsService implements OnModuleDestroy {
     }
     this.clearPhaseTimer(room.roomCode);
 
-    // Morning 1: automatically open Mayor (Trưởng làng) election first!
-    if (
-      room.phase === 'DAY_ANNOUNCE' &&
-      room.dayNumber === 1 &&
-      room.active &&
-      !room.active.hasHeldMayorElection
-    ) {
-      return this.startMayorVoteInternal(room, host.id);
-    }
-
     room.phase = 'DAY_DISCUSS';
     room.phaseEndsAt = null;
     this.roomsRepo.save(room);

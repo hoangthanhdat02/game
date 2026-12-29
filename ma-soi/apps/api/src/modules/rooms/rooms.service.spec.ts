@@ -288,8 +288,11 @@ describe('Ma Sói Automated Game Engine Rules', () => {
     expect(raw.phase).toBe('DAY_ANNOUNCE');
     expect(raw.dayNumber).toBe(1);
 
-    // Clicking beginDayDiscussion on Day 1 starts MAYOR_VOTE first!
+    // Day 1 Announce -> Discussion first -> Host opens Mayor vote -> Result -> Discussion again -> Day Vote
     service.beginDayDiscussion(host.roomCode, host.playerToken);
+    expect(raw.phase).toBe('DAY_DISCUSS');
+
+    service.openMayorVote(host.roomCode, host.playerToken);
     expect(raw.phase).toBe('MAYOR_VOTE');
 
     const candidate = raw.players[0]!;

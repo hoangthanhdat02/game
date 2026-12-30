@@ -219,6 +219,48 @@ export function RoomClient({ roomCode }: { roomCode: string }): React.JSX.Elemen
         onToggleHostMute={session.toggleVoiceMute}
         onToggleRoomVoice={(enabled) => session.updateSettings({ voiceEnabled: enabled })}
       />
+
+      {me && !me.isAlive && room.settings.spectatorRevealRoles && room.spectatorFeed && room.phase !== 'GAME_OVER' && (
+        <section className="rounded-2xl border border-wolf-violet/60 bg-[#171226]/90 px-3.5 py-2.5 text-xs backdrop-blur-md space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-extrabold text-wolf-violet">
+              👁 Chế độ Hồn ma toàn tri (chỉ người chết thấy)
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5 text-[11px]">
+            {room.spectatorFeed.guardTargetName && (
+              <span className="rounded-md bg-wolf-bg/80 px-2 py-0.5 text-wolf-sage">
+                🛡️ Bảo vệ: <strong>{room.spectatorFeed.guardTargetName}</strong>
+              </span>
+            )}
+            {room.spectatorFeed.wolfTargetName && (
+              <span className="rounded-md bg-wolf-bg/80 px-2 py-0.5 text-wolf-blood">
+                🐺 Sói cắn: <strong>{room.spectatorFeed.wolfTargetName}</strong>
+              </span>
+            )}
+            {room.spectatorFeed.seerTargetName && (
+              <span className="rounded-md bg-wolf-bg/80 px-2 py-0.5 text-wolf-moon">
+                🔮 Tiên tri soi: <strong>{room.spectatorFeed.seerTargetName}</strong>
+              </span>
+            )}
+            {room.spectatorFeed.witchHealChosen && (
+              <span className="rounded-md bg-wolf-bg/80 px-2 py-0.5 text-wolf-sage">
+                🧪 Phù thủy đã cứu
+              </span>
+            )}
+            {room.spectatorFeed.witchPoisonTargetName && (
+              <span className="rounded-md bg-wolf-bg/80 px-2 py-0.5 text-wolf-blood">
+                ☠️ Phù thủy độc: <strong>{room.spectatorFeed.witchPoisonTargetName}</strong>
+              </span>
+            )}
+            {room.spectatorFeed.loversNames && (
+              <span className="rounded-md bg-wolf-bg/80 px-2 py-0.5 text-pink-300">
+                💘 Cặp đôi: <strong>{room.spectatorFeed.loversNames[0]} ♥ {room.spectatorFeed.loversNames[1]}</strong>
+              </span>
+            )}
+          </div>
+        </section>
+      )}
       </div>
 
       {/* Centered Overlay Frame floating gracefully over the starry sky above the campfire */}

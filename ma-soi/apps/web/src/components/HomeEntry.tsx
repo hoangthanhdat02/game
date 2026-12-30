@@ -18,6 +18,7 @@ export function HomeEntry(): React.JSX.Element {
   const [maxPlayers, setMaxPlayers] = useState(DEFAULT_MAX_PLAYERS);
   const [nightTimer, setNightTimer] = useState<NightTimerSeconds>(DEFAULT_NIGHT_TIMER_SECONDS);
   const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [spectatorRevealRoles, setSpectatorRevealRoles] = useState(false);
   const [joinCode, setJoinCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +44,7 @@ export function HomeEntry(): React.JSX.Element {
         nightTimerSeconds: nightTimer,
         soundEnabled: true,
         voiceEnabled,
+        spectatorRevealRoles,
       });
       const roomCode = (res.roomCode ?? '').trim().toUpperCase();
       if (!/^[A-Z0-9]{4,6}$/.test(roomCode)) {
@@ -231,6 +233,23 @@ export function HomeEntry(): React.JSX.Element {
               </button>
             </div>
           </div>
+
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-wolf-border bg-wolf-bg/70 px-3 py-2.5 text-xs">
+            <div>
+              <span className="block font-bold text-wolf-ink">
+                Hồn ma toàn tri (Người chết xem hết vai trò)
+              </span>
+              <span className="block text-[10px] text-wolf-muted">
+                Nên bật khi chơi online; tắt khi ngồi chung bàn tránh lộ bài
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={spectatorRevealRoles}
+              onChange={(e) => setSpectatorRevealRoles(e.target.checked)}
+              className="h-4 w-4 shrink-0 accent-wolf-moon"
+            />
+          </label>
 
           <button type="submit" disabled={busy} className="btn-moon w-full text-base">
             {busy ? 'Đang mở làng...' : `Mở phòng Ma Sói (${maxPlayers} người)`}

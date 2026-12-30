@@ -22,6 +22,7 @@ describe('Ma Sói Automated Game Engine Rules', () => {
       nightTimerSeconds: 25,
       soundEnabled: true,
       voiceEnabled: false,
+      spectatorRevealRoles: false,
     });
     const tokens = [host.playerToken];
     for (const name of ['Bình', 'Chi', 'Dũng', 'Em', 'Giang']) {
@@ -95,6 +96,7 @@ describe('Ma Sói Automated Game Engine Rules', () => {
       nightTimerSeconds: 20,
       soundEnabled: true,
       voiceEnabled: false,
+      spectatorRevealRoles: false,
     });
     for (const name of ['Minh', 'Nam', 'Oanh', 'Phúc']) {
       service.joinRoom(host.roomCode, { playerName: name });
@@ -134,6 +136,7 @@ describe('Ma Sói Automated Game Engine Rules', () => {
       nightTimerSeconds: 20,
       soundEnabled: true,
       voiceEnabled: false,
+      spectatorRevealRoles: false,
     });
     for (const name of ['B', 'C', 'D', 'E']) {
       service.joinRoom(host.roomCode, { playerName: name });
@@ -167,6 +170,7 @@ describe('Ma Sói Automated Game Engine Rules', () => {
       nightTimerSeconds: 20,
       soundEnabled: true,
       voiceEnabled: false,
+      spectatorRevealRoles: false,
     });
     for (const name of ['P2', 'P3', 'P4', 'P5']) {
       service.joinRoom(host.roomCode, { playerName: name });
@@ -210,6 +214,7 @@ describe('Ma Sói Automated Game Engine Rules', () => {
       nightTimerSeconds: 20,
       soundEnabled: true,
       voiceEnabled: true,
+      spectatorRevealRoles: false,
     });
     for (const name of ['A', 'B', 'C', 'D', 'E']) {
       service.joinRoom(host.roomCode, { playerName: name });
@@ -272,6 +277,7 @@ describe('Ma Sói Automated Game Engine Rules', () => {
       nightTimerSeconds: 20,
       soundEnabled: true,
       voiceEnabled: false,
+      spectatorRevealRoles: false,
     });
     for (const name of ['A', 'B', 'C', 'D']) {
       service.joinRoom(host.roomCode, { playerName: name });
@@ -318,5 +324,39 @@ describe('Ma Sói Automated Game Engine Rules', () => {
     service.forceFinalizeDayVote(host.roomCode, host.playerToken);
 
     expect(raw.lastDayVoteSummary?.executedPlayerId).toBe(tA.id);
+  });
+
+  it('reveals all roles and live night feed strictly to dead players when spectatorRevealRoles is enabled', () => {
+    const host = service.createRoom({
+      hostName: 'H',
+      maxPlayers: 5,
+      nightTimerSeconds: 20,
+      soundEnabled: true,
+      voiceEnabled: false,
+      spectatorRevealRoles: true,
+    });
+    for (const name of ['A', 'B', 'C', 'D']) {
+      service.joinRoom(host.roomCode, { playerName: name });
+    }
+    service.updateSettings(host.roomCode, host.playerToken, {
+      roles: { ...createEmptyRoleSetup(), WEREWOLF: 1, SEER: 1, GUARD: 1 },
+    });
+    service.startGame(host.roomCode, host.playerToken, {});
+    service.forceStartNight(host.roomCode, host.playerToken);
+
+    const raw = service.getRawRoom(host.roomCode)!;
+    const villager = raw.players.find((p) => p.role === 'VILLAGER')!;
+    const wolf = raw.players.find((p) => p.role === 'WEREWOLF')!;
+
+    // While alive: cannot see wolf role or spectator feed
+    const aliveView = service.getRoomForToken(host.roomCode, villager.token);
+    expect(aliveView.players.find((p) => p.id === wolf.id)?.revealedRole).toBeNull();
+    expect(aliveView.spectatorFeed).toBeNull();
+
+    // Once dead: sees ALL roles and live night feed!
+    villager.isAlive = false;
+    const deadView = service.getRoomForToken(host.roomCode, villager.token);
+    expect(deadView.players.find((p) => p.id === wolf.id)?.revealedRole).toBe('WEREWOLF');
+    expect(deadView.spectatorFeed).not.toBeNull();
   });
 });

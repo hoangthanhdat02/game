@@ -4,6 +4,7 @@ import {
   type MyPrivateState,
   type PlayerRoomView,
   type PublicPlayerView,
+  type SpectatorNightFeed,
   type VoicePermissionView,
 } from '@ma-soi/shared';
 import type { PlayerRecord, RoomRecord } from './rooms.types';
@@ -225,8 +226,44 @@ function buildPrivateState(
   };
 }
 
-function mapPublicPlayer(room: RoomRecord, player: PlayerRecord): PublicPlayerView {
+function buildSpectatorNightFeed(
+  room: RoomRecord,
+  viewer: PlayerRecord | null,
+): SpectatorNightFeed | null {
+  if (!room.active || !viewer || viewer.isAlive || !room.settings.spectatorRevealRoles) {
+    return null;
+  }
+  const buf = room.active.nightBuffer;
+  const nameOf = (id: string | null | undefined): string | null =>
+    id ? (room.players.find((p) => p.id === id)?.name ?? null) : null;
+
+  const loversNames: [string, string] | null = room.active.loversPair
+    ? [
+        nameOf(room.active.loversPair[0]) ?? '?',
+        nameOf(room.active.loversPair[1]) ?? '?',
+      ]
+    : null;
+
+  return {
+    guardTargetName: nameOf(buf.guardTargetId),
+    wolfTargetName: nameOf(buf.wolfChosenVictimId),
+    seerTargetName: nameOf(buf.seerTargetId),
+    witchHealChosen: buf.witchHealChosen,
+    witchPoisonTargetName: nameOf(buf.witchPoisonTargetId),
+    whiteWolfTargetName: nameOf(buf.whiteWolfTargetId),
+    piperTargetName: nameOf(buf.piperTargetId),
+    loversNames,
+  };
+}
+
+function mapPublicPlayer(
+  room: RoomRecord,
+  player: PlayerRecord,
+  viewer: PlayerRecord | null,
+): PublicPlayerView {
   const isGameOver = room.phase === 'GAME_OVER';
+  const canSpectateAll =
+    isGameOver || Boolean(room.settings.spectatorRevealRoles && viewer && !viewer.isAlive);
   const hasVotedDay =
     room.active !== null &&
     ((room.phase === 'DAY_VOTE' &&
@@ -235,7 +272,7 @@ function mapPublicPlayer(room: RoomRecord, player: PlayerRecord): PublicPlayerVi
         Object.prototype.hasOwnProperty.call(room.active.mayorVotesByVoterId, player.id)));
 
   const isLoverRevealed =
-    isGameOver &&
+    canSpectateAll &&
     Boolean(
       room.active?.loversPair &&
         (room.active.loversPair[0] === player.id || room.active.loversPair[1] === player.id),
@@ -252,7 +289,7 @@ function mapPublicPlayer(room: RoomRecord, player: PlayerRecord): PublicPlayerVi
     hasVoted: hasVotedDay,
     isFoolRevealed: player.isFoolRevealed,
     isMayor: Boolean(player.isAlive && room.active?.electedMayorPlayerId === player.id),
-    revealedRole: isGameOver || player.isFoolRevealed ? player.role : null,
+    revealedRole: canSpectateAll || player.isFoolRevealed ? player.role : null,
     isLoverRevealed,
     isVoiceMutedByHost: player.isVoiceMutedByHost,
     isVoiceSilencedByEffect:
@@ -282,7 +319,7 @@ export function toPlayerRoomView(
       ...room.settings,
       roles: { ...room.settings.roles },
     },
-    players: sortedPlayers.map((p) => mapPublicPlayer(room, p)),
+    players: sortedPlayers.map((p) => mapPublicPlayer(room, p, viewer)),
     phaseEndsAt: room.phaseEndsAt,
     serverNow: Date.now(),
     lastAudioCue: room.lastAudioCue ? { ...room.lastAudioCue } : null,
@@ -291,6 +328,7 @@ export function toPlayerRoomView(
     lastDayVoteSummary: room.lastDayVoteSummary ? { ...room.lastDayVoteSummary } : null,
     electedMayorPlayerId: room.active?.electedMayorPlayerId ?? null,
     myPrivate: buildPrivateState(room, viewer),
+    spectatorFeed: buildSpectatorNightFeed(room, viewer),
     myVoice: computeMaSoiVoicePermissions(room, viewer),
   };
 

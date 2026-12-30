@@ -9,6 +9,7 @@ interface CampfireVillagerSpriteProps {
   isMayor?: boolean;
   isAlive: boolean;
   isFoolRevealed: boolean;
+  revealedRoleLabel?: string | null;
 }
 
 const CHARACTER_STYLES = [
@@ -31,6 +32,7 @@ export function CampfireVillagerSprite({
   isMayor = false,
   isAlive,
   isFoolRevealed,
+  revealedRoleLabel = null,
 }: CampfireVillagerSpriteProps): React.JSX.Element {
   const c = CHARACTER_STYLES[variantIndex % CHARACTER_STYLES.length]!;
   const flipClass = facing === 'left' ? '-scale-x-100' : '';
@@ -219,6 +221,11 @@ export function CampfireVillagerSprite({
         {name}
         {isMe ? ' • Bạn' : ''}
       </span>
+      {revealedRoleLabel && (
+        <span className="mt-0.5 rounded-md border border-wolf-violet/60 bg-[#171226]/95 px-1.5 py-0.5 text-[9px] font-bold text-wolf-violet shadow">
+          {revealedRoleLabel}
+        </span>
+      )}
     </div>
   );
 }

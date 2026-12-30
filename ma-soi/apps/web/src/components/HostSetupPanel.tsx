@@ -217,6 +217,33 @@ export function HostSetupPanel({
         </button>
       </div>
 
+      {/* Spectator reveal toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-wolf-border bg-wolf-bg/70 px-3 py-2.5">
+        <div>
+          <span className="block text-xs font-bold text-wolf-ink">
+            Hồn ma toàn tri (Người chết xem hết vai)
+          </span>
+          <span className="block text-[10px] text-wolf-muted">
+            Người chết nhìn thấy vai trò thật &amp; ai dậy làm gì ban đêm (chỉ nên bật khi chơi online)
+          </span>
+        </div>
+        <button
+          type="button"
+          disabled={!isHost}
+          aria-pressed={settings.spectatorRevealRoles}
+          onClick={() =>
+            void onUpdateSettings({ spectatorRevealRoles: !settings.spectatorRevealRoles })
+          }
+          className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-bold disabled:opacity-50 ${
+            settings.spectatorRevealRoles
+              ? 'border-wolf-moon bg-wolf-moon/20 text-wolf-moon'
+              : 'border-wolf-border bg-wolf-surface text-wolf-muted'
+          }`}
+        >
+          {settings.spectatorRevealRoles ? 'Đang bật' : 'Đang tắt'}
+        </button>
+      </div>
+
       {/* 3 Grouped Factions */}
       <div className="space-y-4">
         {renderRoleGroup('Phe Ma Sói', 'text-wolf-blood', WOLF_ITEMS)}

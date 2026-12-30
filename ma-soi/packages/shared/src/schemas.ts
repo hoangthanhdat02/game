@@ -49,6 +49,7 @@ export const CreateRoomSchema = z
       .default(25),
     soundEnabled: z.boolean().default(true),
     voiceEnabled: z.boolean().default(false),
+    spectatorRevealRoles: z.boolean().default(false),
   })
   .strict();
 
@@ -75,6 +76,7 @@ export const UpdateSettingsSchema = z
     roles: RoleSetupCountsSchema.optional(),
     soundEnabled: z.boolean().optional(),
     voiceEnabled: z.boolean().optional(),
+    spectatorRevealRoles: z.boolean().optional(),
   })
   .strict();
 

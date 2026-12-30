@@ -112,6 +112,7 @@ export class RoomsService implements OnModuleDestroy {
         roles: getRecommendedRoleSetup(input.maxPlayers),
         soundEnabled: input.soundEnabled,
         voiceEnabled: input.voiceEnabled,
+        spectatorRevealRoles: input.spectatorRevealRoles,
       },
       players: [
         {
@@ -283,6 +284,7 @@ export class RoomsService implements OnModuleDestroy {
       roles: { ...nextRoles },
       soundEnabled: input.soundEnabled ?? room.settings.soundEnabled,
       voiceEnabled: input.voiceEnabled ?? room.settings.voiceEnabled,
+      spectatorRevealRoles: input.spectatorRevealRoles ?? room.settings.spectatorRevealRoles,
     };
 
     this.roomsRepo.save(room);

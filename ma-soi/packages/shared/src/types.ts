@@ -36,6 +36,18 @@ export interface RoomSettings {
   roles: RoleSetupCounts;
   soundEnabled: boolean;
   voiceEnabled: boolean;
+  spectatorRevealRoles: boolean;
+}
+
+export interface SpectatorNightFeed {
+  guardTargetName: string | null;
+  wolfTargetName: string | null;
+  seerTargetName: string | null;
+  witchHealChosen: boolean;
+  witchPoisonTargetName: string | null;
+  whiteWolfTargetName: string | null;
+  piperTargetName: string | null;
+  loversNames: [string, string] | null;
 }
 
 export type GamePhase =
@@ -176,6 +188,7 @@ export interface BaseRoomView {
   lastDayVoteSummary: DayVoteSummaryView | null;
   electedMayorPlayerId: string | null;
   myPrivate: MyPrivateState | null;
+  spectatorFeed: SpectatorNightFeed | null;
   myVoice: VoicePermissionView;
 }
 

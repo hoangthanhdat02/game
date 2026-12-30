@@ -1,6 +1,6 @@
 'use client';
 
-import type { PlayerRoomView } from '@ma-soi/shared';
+import { ROLE_DEFINITIONS, type PlayerRoomView } from '@ma-soi/shared';
 import { CampfireVillagerSprite } from './CampfireVillagerSprite';
 
 interface CampfireCircleStageProps {
@@ -55,6 +55,11 @@ export function CampfireCircleStage({
     room.phase === 'DAY_VOTE_RESULT';
 
   const slots = computeCampfireSeatSlots(Math.max(1, room.players.length));
+  const me = room.players.find((p) => p.id === room.myPlayerId) ?? null;
+  const showSpectatorRoleLabels =
+    room.phase !== 'LOBBY' &&
+    room.phase !== 'GAME_OVER' &&
+    Boolean(room.settings.spectatorRevealRoles && me && !me.isAlive);
 
   return (
     <div
@@ -130,6 +135,11 @@ export function CampfireCircleStage({
                 isMayor={player.isMayor}
                 isAlive={player.isAlive}
                 isFoolRevealed={player.isFoolRevealed}
+                revealedRoleLabel={
+                  showSpectatorRoleLabels && player.revealedRole
+                    ? ROLE_DEFINITIONS[player.revealedRole].name
+                    : null
+                }
               />
             </div>
           );

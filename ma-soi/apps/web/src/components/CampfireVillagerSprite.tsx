@@ -6,6 +6,7 @@ interface CampfireVillagerSpriteProps {
   facing: 'left' | 'right';
   isMe: boolean;
   isHost: boolean;
+  isMayor?: boolean;
   isAlive: boolean;
   isFoolRevealed: boolean;
 }
@@ -27,6 +28,7 @@ export function CampfireVillagerSprite({
   facing,
   isMe,
   isHost,
+  isMayor = false,
   isAlive,
   isFoolRevealed,
 }: CampfireVillagerSpriteProps): React.JSX.Element {
@@ -36,7 +38,7 @@ export function CampfireVillagerSprite({
   return (
     <div
       className={`flex flex-col items-center transition-all duration-500 ${
-        isAlive ? 'opacity-100' : 'opacity-45 grayscale'
+        isAlive ? 'opacity-100' : 'opacity-65 grayscale-[70%]'
       }`}
     >
       <div className="relative">
@@ -176,6 +178,14 @@ export function CampfireVillagerSprite({
           )}
         </svg>
 
+        {isMayor && isAlive && (
+          <span
+            title="Trưởng làng (1,5 phiếu)"
+            className="absolute -top-2 left-1/2 -translate-x-1/2 text-base drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] sm:text-lg"
+          >
+            👑
+          </span>
+        )}
         {isHost && (
           <span
             title="Chủ phòng"
@@ -186,7 +196,7 @@ export function CampfireVillagerSprite({
         )}
         {!isAlive && (
           <span className="absolute inset-0 flex items-center justify-center">
-            <span className="rounded-lg border border-wolf-blood bg-[#0f1320]/90 px-2 py-0.5 text-[10px] font-extrabold uppercase text-wolf-blood">
+            <span className="rounded-lg border border-wolf-blood/90 bg-[#0f1320]/95 px-2 py-0.5 text-[10px] font-extrabold uppercase text-wolf-blood shadow-md">
               Đã chết
             </span>
           </span>

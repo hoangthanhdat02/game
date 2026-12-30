@@ -10,27 +10,34 @@ interface CampfireCircleStageProps {
 interface SeatSlot {
   leftPct: number;
   bottomPct: number;
+  scale: number;
+  zIndex: number;
   facing: 'left' | 'right';
 }
 
 function computeCampfireSeatSlots(total: number): SeatSlot[] {
-  const leftCount = Math.ceil(total / 2);
-  const rightCount = total - leftCount;
+  const count = Math.max(1, total);
+  const centerX = 50;
+  const centerBottom = 26;
+  const rx = count <= 4 ? 30 : count <= 7 ? 34 : count <= 10 ? 38 : 41;
+  const ry = count <= 4 ? 12 : count <= 7 ? 14.5 : count <= 10 ? 16.5 : 18;
   const slots: SeatSlot[] = [];
 
-  for (let i = 0; i < leftCount; i += 1) {
-    const t = leftCount === 1 ? 0.5 : i / (leftCount - 1);
-    // Fan naturally along the left grassy bank facing the campfire (avoiding top header & center fire)
-    const leftPct = 10 + t * 26;
-    const bottomPct = 20 - Math.sin(t * Math.PI) * 7 + (i % 2 === 1 && leftCount >= 5 ? 11 : 0);
-    slots.push({ leftPct, bottomPct, facing: 'right' });
-  }
+  for (let i = 0; i < count; i += 1) {
+    // Evenly distribute around a full 360° circle; +0.5 offset keeps seats clear of the flame peak
+    const angle = -Math.PI / 2 + ((i + 0.5) / count) * Math.PI * 2;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
 
-  for (let i = 0; i < rightCount; i += 1) {
-    const t = rightCount === 1 ? 0.5 : i / (rightCount - 1);
-    const leftPct = 64 + t * 26;
-    const bottomPct = 20 - Math.sin(t * Math.PI) * 7 + (i % 2 === 1 && rightCount >= 5 ? 11 : 0);
-    slots.push({ leftPct, bottomPct, facing: 'left' });
+    // sin = -1 is the back row (higher bottomPct, smaller scale); sin = +1 is the front row
+    const leftPct = centerX + cos * rx;
+    const bottomPct = Math.max(4, centerBottom - sin * ry);
+    const depth = (sin + 1) / 2; // 0 (back) -> 1 (front)
+    const scale = 0.78 + depth * 0.28;
+    const zIndex = Math.round(4 + depth * 12);
+    const facing: 'left' | 'right' = cos < 0 ? 'right' : 'left';
+
+    slots.push({ leftPct, bottomPct, scale, zIndex, facing });
   }
 
   return slots;
@@ -92,18 +99,33 @@ export function CampfireCircleStage({
         />
       </div>
 
-      {/* Dynamic illustrated human players sitting on both sides facing the campfire */}
-      <div className="absolute inset-x-0 bottom-0 top-[112px]">
+      {/* Subtle circular firelight clearing ring tying all seats together around the fire */}
+      <div
+        aria-hidden="true"
+        className="absolute left-1/2 bottom-[10%] h-[36vh] w-[76vw] max-w-[920px] -translate-x-1/2 rounded-full border border-amber-300/20 bg-[radial-gradient(ellipse_at_center,_rgba(251,191,36,0.16)_0%,_rgba(234,88,12,0.08)_48%,_transparent_76%)] shadow-[inset_0_0_40px_rgba(251,191,36,0.08)]"
+      />
+
+      {/* Dynamic illustrated human players evenly arranged in a true circle around the campfire */}
+      <div className="absolute inset-x-0 bottom-0 top-[96px]">
         {room.players.map((player, idx) => {
-          const slot = slots[idx] ?? { leftPct: 50, bottomPct: 16, facing: 'right' as const };
+          const slot = slots[idx] ?? {
+            leftPct: 50,
+            bottomPct: 16,
+            scale: 1,
+            zIndex: 10,
+            facing: 'right' as const,
+          };
           return (
             <div
               key={player.id}
               style={{
                 left: `${slot.leftPct}%`,
                 bottom: `${slot.bottomPct}%`,
+                zIndex: slot.zIndex,
+                transform: `translate(-50%, 0) scale(${slot.scale.toFixed(3)})`,
+                transformOrigin: 'bottom center',
               }}
-              className="absolute -translate-x-1/2"
+              className="absolute transition-all duration-500 ease-out"
             >
               <CampfireVillagerSprite
                 name={player.name}
@@ -111,6 +133,7 @@ export function CampfireCircleStage({
                 facing={slot.facing}
                 isMe={player.id === room.myPlayerId}
                 isHost={player.isHost}
+                isMayor={player.isMayor}
                 isAlive={player.isAlive}
                 isFoolRevealed={player.isFoolRevealed}
               />

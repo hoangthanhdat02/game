@@ -20,8 +20,8 @@ interface IncomingMuteState {
 export type MicStatus = 'idle' | 'requesting' | 'ready' | 'error';
 
 const TARGET_SAMPLE_RATE = 12000;
-const VAD_RMS_THRESHOLD = 0.008;
-const VAD_HANGOVER_MS = 420;
+const VAD_RMS_THRESHOLD = 0.002;
+const VAD_HANGOVER_MS = 550;
 
 function downsampleToInt16(input: Float32Array, inputRate: number, outputRate: number): Int16Array {
   if (outputRate >= inputRate) {

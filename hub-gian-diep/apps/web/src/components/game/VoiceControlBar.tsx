@@ -151,6 +151,16 @@ export function VoiceControlBar({
         </p>
       )}
 
+      {voice.speakingPeerIds.length > 0 && !voice.isDeafened && (
+        <p className="mt-1.5 rounded-lg bg-cafe-sage/15 px-2.5 py-1 text-[11px] font-semibold text-cafe-sage">
+          🔊 Đang nói:{' '}
+          {voice.speakingPeerIds
+            .map((id) => room.players.find((p) => p.id === id)?.name)
+            .filter(Boolean)
+            .join(', ')}
+        </p>
+      )}
+
       {voice.micError && (
         <div role="alert" className="mt-1.5 flex items-center justify-between gap-2 rounded-lg border border-cafe-danger bg-cafe-danger/10 px-2.5 py-1.5 text-[11px] font-semibold text-cafe-danger">
           <span>{voice.micError}</span>

@@ -180,6 +180,16 @@ export function VoiceControlBar({
         </p>
       )}
 
+      {voice.speakingPeerIds.length > 0 && !voice.isDeafened && (
+        <p className="mt-1.5 rounded-lg bg-wolf-sage/15 px-2.5 py-1 text-[11px] font-semibold text-wolf-sage">
+          🔊 Đang nói:{' '}
+          {voice.speakingPeerIds
+            .map((id) => room.players.find((p) => p.id === id)?.name)
+            .filter(Boolean)
+            .join(', ')}
+        </p>
+      )}
+
       {voice.micError && (
         <div role="alert" className="mt-1.5 flex items-center justify-between gap-2 rounded-lg border border-wolf-blood/60 bg-wolf-blood/15 px-2.5 py-1.5 text-[11px] font-semibold text-wolf-blood">
           <span>{voice.micError}</span>

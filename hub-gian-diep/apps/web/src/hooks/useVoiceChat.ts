@@ -68,6 +68,7 @@ export interface UseVoiceChatResult {
   isSelfMuted: boolean;
   isDeafened: boolean;
   isLocalSpeaking: boolean;
+  speakingPeerIds: string[];
   peerSelfMuted: Record<string, boolean>;
   connectedPeerIds: string[];
   enableMic: () => Promise<void>;
@@ -96,13 +97,16 @@ export function useVoiceChat(params: {
   const [isSelfMuted, setIsSelfMuted] = useState(false);
   const [isDeafened, setIsDeafened] = useState(false);
   const [isLocalSpeaking, setIsLocalSpeaking] = useState(false);
+  const [speakingPeerIds, setSpeakingPeerIds] = useState<string[]>([]);
   const [peerSelfMuted, setPeerSelfMuted] = useState<Record<string, boolean>>({});
 
+  const audioCtxRef = useRef<AudioContext | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
-  const captureCtxRef = useRef<AudioContext | null>(null);
+  const sourceNodeRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const processorRef = useRef<ScriptProcessorNode | null>(null);
-  const playCtxRef = useRef<AudioContext | null>(null);
+  const zeroGainRef = useRef<GainNode | null>(null);
   const peerNextTimeRef = useRef<Map<string, number>>(new Map());
+  const peerLastSpokeRef = useRef<Map<string, number>>(new Map());
   const lastVoiceActiveAtRef = useRef<number>(0);
 
   const enabledRef = useRef(enabled);
@@ -136,16 +140,16 @@ export function useVoiceChat(params: {
     return peerIds.filter((id) => id !== myPlayerId);
   }, [enabled, isSocketConnected, myPlayerId, peerIds]);
 
-  const ensurePlaybackContext = useCallback((): AudioContext | null => {
+  const ensureAudioContext = useCallback((): AudioContext | null => {
     const Ctor = getAudioContextCtor();
     if (!Ctor) return null;
-    if (!playCtxRef.current || playCtxRef.current.state === 'closed') {
-      playCtxRef.current = new Ctor();
+    if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
+      audioCtxRef.current = new Ctor();
     }
-    if (playCtxRef.current.state === 'suspended') {
-      void playCtxRef.current.resume().catch(() => {});
+    if (audioCtxRef.current.state !== 'running') {
+      void audioCtxRef.current.resume().catch(() => {});
     }
-    return playCtxRef.current;
+    return audioCtxRef.current;
   }, []);
 
   const stopLocalMic = useCallback(() => {
@@ -154,9 +158,13 @@ export function useVoiceChat(params: {
       processorRef.current.disconnect();
       processorRef.current = null;
     }
-    if (captureCtxRef.current) {
-      void captureCtxRef.current.close().catch(() => {});
-      captureCtxRef.current = null;
+    if (sourceNodeRef.current) {
+      sourceNodeRef.current.disconnect();
+      sourceNodeRef.current = null;
+    }
+    if (zeroGainRef.current) {
+      zeroGainRef.current.disconnect();
+      zeroGainRef.current = null;
     }
     if (localStreamRef.current) {
       for (const track of localStreamRef.current.getTracks()) {
@@ -171,20 +179,50 @@ export function useVoiceChat(params: {
   useEffect(() => {
     if (!enabled) return;
     const unlock = () => {
-      ensurePlaybackContext();
+      ensureAudioContext();
+    };
+    const onVisChange = () => {
+      if (document.visibilityState === 'visible') {
+        ensureAudioContext();
+      }
     };
     window.addEventListener('pointerdown', unlock, { passive: true });
     window.addEventListener('touchstart', unlock, { passive: true });
+    document.addEventListener('visibilitychange', onVisChange);
     return () => {
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('touchstart', unlock);
+      document.removeEventListener('visibilitychange', onVisChange);
     };
-  }, [enabled, ensurePlaybackContext]);
+  }, [enabled, ensureAudioContext]);
+
+  useEffect(() => {
+    if (!enabled) {
+      setSpeakingPeerIds([]);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      const active: string[] = [];
+      for (const [id, ts] of peerLastSpokeRef.current.entries()) {
+        if (now - ts < 650) {
+          active.push(id);
+        } else {
+          peerLastSpokeRef.current.delete(id);
+        }
+      }
+      setSpeakingPeerIds((prev) =>
+        prev.length === active.length && prev.every((id, i) => id === active[i]) ? prev : active,
+      );
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [enabled]);
 
   useEffect(() => {
     if (!enabled) {
       stopLocalMic();
       peerNextTimeRef.current.clear();
+      peerLastSpokeRef.current.clear();
     }
   }, [enabled, stopLocalMic]);
 
@@ -201,7 +239,7 @@ export function useVoiceChat(params: {
   }, [enabled, canSpeak, isSelfMuted]);
 
   const enableMic = useCallback(async () => {
-    ensurePlaybackContext();
+    const ctx = ensureAudioContext();
 
     if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       setMicStatus('error');
@@ -209,8 +247,7 @@ export function useVoiceChat(params: {
       return;
     }
 
-    const Ctor = getAudioContextCtor();
-    if (!Ctor) {
+    if (!ctx) {
       setMicStatus('error');
       setMicError('Trình duyệt không hỗ trợ Web Audio.');
       return;
@@ -230,11 +267,9 @@ export function useVoiceChat(params: {
       });
       localStreamRef.current = stream;
 
-      const ctx = new Ctor();
-      if (ctx.state === 'suspended') {
+      if (ctx.state !== 'running') {
         await ctx.resume().catch(() => {});
       }
-      captureCtxRef.current = ctx;
 
       const source = ctx.createMediaStreamSource(stream);
       const processor = ctx.createScriptProcessor(4096, 1, 1);
@@ -244,7 +279,10 @@ export function useVoiceChat(params: {
       source.connect(processor);
       processor.connect(zeroGain);
       zeroGain.connect(ctx.destination);
+
+      sourceNodeRef.current = source;
       processorRef.current = processor;
+      zeroGainRef.current = zeroGain;
 
       processor.onaudioprocess = (event) => {
         const allow =
@@ -297,10 +335,10 @@ export function useVoiceChat(params: {
         setMicError('Không thể bật micro lúc này. Hãy thử lại.');
       }
     }
-  }, [ensurePlaybackContext, roomCode, stopLocalMic]);
+  }, [ensureAudioContext, roomCode, stopLocalMic]);
 
   const toggleSelfMute = useCallback(() => {
-    ensurePlaybackContext();
+    ensureAudioContext();
     setIsSelfMuted((prev) => {
       const next = !prev;
       if (socketRef.current?.connected) {
@@ -311,12 +349,12 @@ export function useVoiceChat(params: {
       }
       return next;
     });
-  }, [ensurePlaybackContext, roomCode]);
+  }, [ensureAudioContext, roomCode]);
 
   const toggleDeafen = useCallback(() => {
-    ensurePlaybackContext();
+    ensureAudioContext();
     setIsDeafened((prev) => !prev);
-  }, [ensurePlaybackContext]);
+  }, [ensureAudioContext]);
 
   useEffect(() => {
     if (!socket || !myPlayerId) return;
@@ -332,8 +370,11 @@ export function useVoiceChat(params: {
         return;
       }
 
-      const ctx = ensurePlaybackContext();
-      if (!ctx || ctx.state !== 'running') return;
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      if (ctx.state !== 'running') {
+        void ctx.resume().catch(() => {});
+      }
 
       let bytes: Uint8Array;
       if (payload.pcm instanceof ArrayBuffer) {
@@ -346,8 +387,15 @@ export function useVoiceChat(params: {
       const sampleCount = Math.floor(bytes.byteLength / 2);
       if (sampleCount < 32) return;
 
+      peerLastSpokeRef.current.set(payload.fromPlayerId, Date.now());
+
+      const rate =
+        Number.isFinite(payload.sampleRate) && payload.sampleRate >= 8000 && payload.sampleRate <= 48000
+          ? payload.sampleRate
+          : TARGET_SAMPLE_RATE;
+
       const view = new DataView(bytes.buffer, bytes.byteOffset, sampleCount * 2);
-      const audioBuffer = ctx.createBuffer(1, sampleCount, payload.sampleRate || TARGET_SAMPLE_RATE);
+      const audioBuffer = ctx.createBuffer(1, sampleCount, rate);
       const channel = audioBuffer.getChannelData(0);
       for (let i = 0; i < sampleCount; i += 1) {
         channel[i] = view.getInt16(i * 2, true) / 32768;
@@ -360,7 +408,9 @@ export function useVoiceChat(params: {
       const now = ctx.currentTime;
       const scheduled = peerNextTimeRef.current.get(payload.fromPlayerId) ?? 0;
       const startAt =
-        scheduled < now + 0.015 || scheduled > now + 0.45 ? now + 0.04 : scheduled;
+        !Number.isFinite(scheduled) || scheduled < now + 0.015 || scheduled > now + 0.45
+          ? now + 0.04
+          : scheduled;
       source.start(startAt);
       peerNextTimeRef.current.set(payload.fromPlayerId, startAt + audioBuffer.duration);
     };
@@ -380,16 +430,17 @@ export function useVoiceChat(params: {
       socket.off(SOCKET_EVENTS.VOICE_AUDIO, onVoiceAudio);
       socket.off(SOCKET_EVENTS.VOICE_MUTE_STATE, onMuteState);
     };
-  }, [ensurePlaybackContext, myPlayerId, roomCode, socket]);
+  }, [ensureAudioContext, myPlayerId, roomCode, socket]);
 
   useEffect(() => {
     return () => {
       stopLocalMic();
-      if (playCtxRef.current) {
-        void playCtxRef.current.close().catch(() => {});
-        playCtxRef.current = null;
+      if (audioCtxRef.current) {
+        void audioCtxRef.current.close().catch(() => {});
+        audioCtxRef.current = null;
       }
       peerNextTimeRef.current.clear();
+      peerLastSpokeRef.current.clear();
     };
   }, [stopLocalMic]);
 
@@ -399,6 +450,7 @@ export function useVoiceChat(params: {
     isSelfMuted,
     isDeafened,
     isLocalSpeaking,
+    speakingPeerIds,
     peerSelfMuted,
     connectedPeerIds,
     enableMic,

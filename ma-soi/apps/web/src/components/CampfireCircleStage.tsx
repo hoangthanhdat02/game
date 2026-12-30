@@ -18,9 +18,9 @@ interface SeatSlot {
 function computeCampfireSeatSlots(total: number): SeatSlot[] {
   const count = Math.max(1, total);
   const centerX = 50;
-  const centerBottom = 26;
-  const rx = count <= 4 ? 30 : count <= 7 ? 34 : count <= 10 ? 38 : 41;
-  const ry = count <= 4 ? 12 : count <= 7 ? 14.5 : count <= 10 ? 16.5 : 18;
+  const centerBottom = 17;
+  const rx = count <= 4 ? 26 : count <= 7 ? 31 : count <= 10 ? 35 : 38;
+  const ry = count <= 4 ? 10 : count <= 7 ? 12.5 : count <= 10 ? 14 : 15;
   const slots: SeatSlot[] = [];
 
   for (let i = 0; i < count; i += 1) {
@@ -99,13 +99,7 @@ export function CampfireCircleStage({
         />
       </div>
 
-      {/* Subtle circular firelight clearing ring tying all seats together around the fire */}
-      <div
-        aria-hidden="true"
-        className="absolute left-1/2 bottom-[10%] h-[36vh] w-[76vw] max-w-[920px] -translate-x-1/2 rounded-full border border-amber-300/20 bg-[radial-gradient(ellipse_at_center,_rgba(251,191,36,0.16)_0%,_rgba(234,88,12,0.08)_48%,_transparent_76%)] shadow-[inset_0_0_40px_rgba(251,191,36,0.08)]"
-      />
-
-      {/* Dynamic illustrated human players evenly arranged in a true circle around the campfire */}
+      {/* Dynamic illustrated human players evenly arranged in a circle around the campfire */}
       <div className="absolute inset-x-0 bottom-0 top-[96px]">
         {room.players.map((player, idx) => {
           const slot = slots[idx] ?? {

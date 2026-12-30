@@ -168,4 +168,5 @@ export const SOCKET_EVENTS = {
   ROOM_ERROR: 'room:error',
   VOICE_SIGNAL: 'voice:signal',
   VOICE_MUTE_STATE: 'voice:mute-state',
+  VOICE_AUDIO: 'voice:audio',
 } as const;

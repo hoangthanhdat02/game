@@ -14,7 +14,7 @@ import {
   VoiceMuteStateSchema,
   VoiceSignalSchema,
 } from '@ma-soi/shared';
-import { toPlayerRoomView } from './room-view.mapper';
+import { computeMaSoiVoicePermissions, toPlayerRoomView } from './room-view.mapper';
 import { RoomsService } from './rooms.service';
 
 const SubscribeSchema = z.object({
@@ -132,6 +132,62 @@ export class RoomsGateway implements OnGatewayDisconnect {
           isSelfMuted,
         });
       }
+    }
+  }
+
+  @SubscribeMessage(SOCKET_EVENTS.VOICE_AUDIO)
+  handleVoiceAudio(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() raw: unknown,
+  ): void {
+    const sender = this.subs.get(client.id);
+    if (!sender || !sender.playerId) return;
+    if (typeof raw !== 'object' || raw === null) return;
+    const payload = raw as {
+      roomCode?: unknown;
+      sampleRate?: unknown;
+      pcm?: unknown;
+    };
+    const roomCode =
+      typeof payload.roomCode === 'string' ? payload.roomCode.trim().toUpperCase() : '';
+    if (roomCode !== sender.roomCode) return;
+
+    const sampleRate = Number(payload.sampleRate);
+    if (!Number.isFinite(sampleRate) || sampleRate < 8000 || sampleRate > 48000) return;
+
+    const pcm = payload.pcm;
+    const byteLength =
+      pcm instanceof ArrayBuffer
+        ? pcm.byteLength
+        : ArrayBuffer.isView(pcm)
+          ? pcm.byteLength
+          : Buffer.isBuffer(pcm)
+            ? pcm.length
+            : 0;
+    if (byteLength < 64 || byteLength > 32768) return;
+
+    const room = this.roomsService.getRawRoom(roomCode);
+    if (!room || !room.settings.voiceEnabled) return;
+
+    const senderPlayer = room.players.find((p) => p.id === sender.playerId) ?? null;
+    const senderVoice = computeMaSoiVoicePermissions(room, senderPlayer);
+    if (!senderVoice.enabled || !senderVoice.canSpeak) return;
+
+    for (const sub of this.subs.values()) {
+      if (sub.roomCode !== roomCode || !sub.playerId || sub.playerId === sender.playerId) {
+        continue;
+      }
+      const targetPlayer = room.players.find((p) => p.id === sub.playerId) ?? null;
+      const targetVoice = computeMaSoiVoicePermissions(room, targetPlayer);
+      if (!targetVoice.audiblePlayerIds.includes(sender.playerId)) {
+        continue;
+      }
+      sub.socket.volatile.emit(SOCKET_EVENTS.VOICE_AUDIO, {
+        roomCode,
+        fromPlayerId: sender.playerId,
+        sampleRate,
+        pcm,
+      });
     }
   }
 

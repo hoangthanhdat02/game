@@ -38,6 +38,7 @@ export function RoomClient({ roomCode }: { roomCode: string }): React.JSX.Elemen
   );
   const voice = useVoiceChat({
     socket: session.socket,
+    isSocketConnected: session.state.status === 'ready' && session.state.isConnected,
     roomCode,
     myPlayerId: roomOrNull?.myPlayerId ?? null,
     myVoice: roomOrNull?.myVoice ?? null,

@@ -64,12 +64,13 @@ export interface UseVoiceChatResult {
 
 export function useVoiceChat(params: {
   socket: Socket | null;
+  isSocketConnected?: boolean;
   roomCode: string;
   myPlayerId: string | null;
   myVoice: VoicePermissionView | null;
   peerIds: string[];
 }): UseVoiceChatResult {
-  const { socket, roomCode, myPlayerId, myVoice, peerIds } = params;
+  const { socket, isSocketConnected = true, roomCode, myPlayerId, myVoice, peerIds } = params;
   const enabled = Boolean(myVoice?.enabled && myPlayerId);
   const canSpeak = Boolean(myVoice?.canSpeak);
   const audibleKey = useMemo(
@@ -181,6 +182,12 @@ export function useVoiceChat(params: {
       if (!socket?.connected || pc.signalingState !== 'stable') return;
       try {
         makingOfferRef.current.set(peerId, true);
+        const hasAudioTransceiver = pc
+          .getTransceivers()
+          .some((t) => t.receiver.track.kind === 'audio' || t.sender.track?.kind === 'audio');
+        if (!hasAudioTransceiver) {
+          pc.addTransceiver('audio', { direction: 'sendrecv' });
+        }
         const offer = await pc.createOffer({ offerToReceiveAudio: true });
         if (pc.signalingState !== 'stable') return;
         await pc.setLocalDescription(offer);
@@ -205,13 +212,15 @@ export function useVoiceChat(params: {
     const audioTrack = stream.getAudioTracks()[0];
     if (!audioTrack) return;
 
-    const existingTransceiver = pc
+    const audioTransceivers = pc
       .getTransceivers()
-      .find((t) => t.receiver.track.kind === 'audio' || t.sender.track?.kind === 'audio');
+      .filter((t) => t.receiver.track.kind === 'audio' || t.sender.track?.kind === 'audio');
+    // Always prefer the active matched SDP transceiver (mid !== null) so answerers never attach to an orphaned transceiver!
+    const active = audioTransceivers.find((t) => t.mid !== null) ?? audioTransceivers[0];
 
-    if (existingTransceiver) {
-      void existingTransceiver.sender.replaceTrack(audioTrack);
-      existingTransceiver.direction = 'sendrecv';
+    if (active) {
+      active.direction = 'sendrecv';
+      void active.sender.replaceTrack(audioTrack);
     } else {
       pc.addTrack(audioTrack, stream);
     }
@@ -225,13 +234,12 @@ export function useVoiceChat(params: {
       const pc = new RTCPeerConnection({ iceServers });
       pcsRef.current.set(peerId, pc);
 
-      // Always allocate a bidirectional audio transceiver so late mic enablement works cleanly!
+      // Attach local audio immediately only if mic is already ready.
+      // Do NOT pre-add an unmatched transceiver on answerers (setRemoteDescription creates the exact matched one!).
       if (localStreamRef.current) {
         for (const track of localStreamRef.current.getAudioTracks()) {
           pc.addTrack(track, localStreamRef.current);
         }
-      } else {
-        pc.addTransceiver('audio', { direction: 'sendrecv' });
       }
 
       pc.onicecandidate = (event) => {
@@ -396,11 +404,13 @@ export function useVoiceChat(params: {
     }
   }, [canSpeak, enabled, isSelfMuted, micStatus]);
 
-  // Connect WebRTC mesh when enabled & socket ready
+  // Connect WebRTC mesh ONLY when socket is actually connected!
   useEffect(() => {
-    if (!enabled || !socket || !myPlayerId) {
-      cleanupAllPeers();
-      if (!enabled) stopLocalMic();
+    if (!enabled || !socket || !isSocketConnected || !myPlayerId) {
+      if (!enabled) {
+        cleanupAllPeers();
+        stopLocalMic();
+      }
       return;
     }
 
@@ -414,12 +424,21 @@ export function useVoiceChat(params: {
     }
 
     for (const peerId of activePeers) {
-      if (!pcsRef.current.has(peerId)) {
+      const existingPc = pcsRef.current.get(peerId);
+      if (!existingPc) {
         const pc = getOrCreatePeer(peerId);
         // Deterministic initial offerer to avoid glare on room join
         if (myPlayerId < peerId) {
           void sendOfferToPeer(peerId, pc);
         }
+      } else if (
+        myPlayerId < peerId &&
+        existingPc.signalingState === 'stable' &&
+        (existingPc.connectionState === 'new' ||
+          existingPc.connectionState === 'disconnected' ||
+          existingPc.connectionState === 'failed')
+      ) {
+        void sendOfferToPeer(peerId, existingPc);
       }
     }
   }, [
@@ -427,6 +446,7 @@ export function useVoiceChat(params: {
     cleanupPeer,
     enabled,
     getOrCreatePeer,
+    isSocketConnected,
     myPlayerId,
     peerKey,
     sendOfferToPeer,

@@ -79,11 +79,15 @@ export function VoiceControlBar({
             />
             Thoại bàn online
           </span>
-          {voice.connectedPeerIds.length > 0 && (
-            <span className="hidden font-mono text-[10px] text-cafe-muted sm:inline">
+          {voice.connectedPeerIds.length > 0 ? (
+            <span className="font-mono text-[10px] font-bold text-cafe-sage">
               • {voice.connectedPeerIds.length} kết nối
             </span>
-          )}
+          ) : room.players.length > 1 ? (
+            <span className="font-mono text-[10px] text-cafe-muted">
+              • đang nối...
+            </span>
+          ) : null}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">

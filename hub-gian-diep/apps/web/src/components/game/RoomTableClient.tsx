@@ -59,6 +59,7 @@ export function RoomTableClient({ roomCode }: RoomTableClientProps): React.JSX.E
   const readyRoom = state.status === 'ready' ? state.room : null;
   const voice = useVoiceChat({
     socket: session.socket,
+    isSocketConnected: state.status === 'ready' && state.isSocketConnected,
     roomCode,
     myPlayerId: readyRoom?.myPlayerId ?? null,
     myVoice: readyRoom?.myVoice ?? null,
